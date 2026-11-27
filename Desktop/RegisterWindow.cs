@@ -12,6 +12,8 @@ internal sealed partial class RegisterWindow : Window
 {
     private static readonly string[] Sections = ["Panoramica", "Materie", "Voti", "Pagella", "Simulatore", "Impostazioni"];
     private readonly Grid layout = new() { RequestedTheme = ElementTheme.Light };
+    private readonly Border titleStrip = new() { Height = 32, Padding = new(12, 0, 0, 0) };
+    private Action<double>? resizePage;
     private readonly string profile = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RegistroVotiDesktop");
     private readonly Book examples = JsonSerializer.Deserialize<Book>(File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "Demo.json")))!;
     private Register? register;
@@ -22,16 +24,6 @@ internal sealed partial class RegisterWindow : Window
     private string section = "Panoramica";
     private string message = "";
     private int period;
-    private static SolidColorBrush Brush(byte r, byte g, byte b) => new(Color.FromArgb(255, r, g, b));
-    private static TextBlock Text(string value, double size) => new()
-    {
-        Text = value, FontSize = size*(1+0.15*textScale), TextWrapping = TextWrapping.Wrap, Foreground = dark?Brush(237,244,248):Brush(8,32,62)
-    };
-    private static Button Button(string text) => new() { Content = text };
-    private static Border Card(StackPanel panel) => new()
-    {
-        Background = dark?Brush(24,45,65):Brush(242,246,248), CornerRadius = new(22), Padding = new(24), Child = panel
-    };
     private static StackPanel Column(double spacing = 12) => new() { Spacing = spacing };
     private static StackPanel Row() => new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private Book ActiveBook => account?.Book ?? (showDemo ? examples : register?.Book ?? Book.Empty());
@@ -42,11 +34,17 @@ internal sealed partial class RegisterWindow : Window
         if (testProfile != null) profile = testProfile;
         Title = "Registro Voti";
         AppWindow.Resize(new(1180, 820));
-        layout.Background = new LinearGradientBrush { StartPoint = new(0,0), EndPoint = new(1,0),
-            GradientStops = { new() { Color = Color.FromArgb(255,8,32,62), Offset = 0 },
-                              new() { Color = Color.FromArgb(255,85,124,147), Offset = 1 } } };
         layout.Loaded+=StartSession;
-        Content = layout;
+        layout.SizeChanged += (_, args) => resizePage?.Invoke(args.NewSize.Width);
+        var frame = new Grid();
+        frame.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        frame.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+        frame.Children.Add(titleStrip);
+        Grid.SetRow(layout, 1);
+        frame.Children.Add(layout);
+        Content = frame;
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(titleStrip);
         var pasteKey = new KeyboardAccelerator { Key = VirtualKey.V, Modifiers = VirtualKeyModifiers.Control };
         pasteKey.ScopeOwner = layout;
         pasteKey.Invoked += async (_, e) =>
@@ -112,83 +110,82 @@ internal sealed partial class RegisterWindow : Window
     {
         ApplyAppearance();
         layout.Children.Clear();
+        layout.RowDefinitions.Clear();
         layout.ColumnDefinitions.Clear();
-        layout.ColumnDefinitions.Add(new() { Width = new(190) });
+        layout.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+        layout.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        var railColumn = new ColumnDefinition();
+        layout.ColumnDefinitions.Add(railColumn);
         layout.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        var rail = Column(8);
-        rail.Padding = new(14,28,14,12);
-        rail.Background = Brush(12,36,62);
-        var brand = Text("Registro Voti",22);
-        brand.Foreground = Brush(255,255,255);
-        brand.Margin = new(8,0,0,20);
-        rail.Children.Add(brand);
-        foreach (var item in Sections)
-        {
-            var nav = Button(item);
-            nav.Padding = new(14,12,14,12);
-            nav.HorizontalAlignment = HorizontalAlignment.Stretch;
-            nav.HorizontalContentAlignment = HorizontalAlignment.Left;
-            nav.CornerRadius = new(12);
-            nav.Background = item == section ? Brush(228,237,242) : Brush(39,65,89);
-            nav.Foreground = item == section ? Brush(8,32,62) : Brush(255,255,255);
-            nav.Click += (_, _) => { section = item; Render(); };
-            rail.Children.Add(nav);
-        }
-        layout.Children.Add(rail);
-        var page = Column(16);
-        page.Margin = new(30,22,30,30);
-        var scroller = new ScrollViewer { Content = page };
-        Grid.SetColumn(scroller,1);
+        var page = Column(10);
+        var scroller = new ScrollViewer { Content = page, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        Grid.SetColumn(scroller, 1);
         layout.Children.Add(scroller);
+        var navigation = Navigation();
+        Grid.SetRow(navigation, 1);
+        Grid.SetColumnSpan(navigation, 2);
+        layout.Children.Add(navigation);
+        var rail = NavigationRail();
+        Grid.SetRowSpan(rail, 2);
+        layout.Children.Add(rail);
+        resizePage = width =>
+        {
+            bool desktop = width > 900;
+            railColumn.Width = new(desktop ? 190 * (1 + .15 * textScale) : 0);
+            rail.Visibility = desktop ? Visibility.Visible : Visibility.Collapsed;
+            navigation.Visibility = desktop ? Visibility.Collapsed : Visibility.Visible;
+            double gutter = desktop ? Math.Clamp(width * .03, 16, 56) : 12;
+            page.Margin = new(gutter, desktop ? 16 : 8, gutter, 16);
+        };
+        resizePage(layout.ActualWidth);
 
         var header = new Grid();
         header.ColumnDefinitions.Add(new() { Width = new(1,GridUnitType.Star) });
         header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         var brandBlock = Column(4);
-        var title = Text("Registro Voti",29);
+        var title = Text(section == "Panoramica" ? "Registro Voti" : section,28);
         title.FontWeight = Microsoft.UI.Text.FontWeights.Bold;
-        title.Foreground = Brush(255,255,255);
         brandBlock.Children.Add(title);
         int schoolYear = DateTime.Today.Month >= 9 ? DateTime.Today.Year : DateTime.Today.Year-1;
         var year = Text($"Anno scolastico {schoolYear}/{(schoolYear+1)%100:00}",14);
-        year.Foreground = Brush(255,255,255);
-        brandBlock.Children.Add(year);
+        year.Foreground = SecondaryInk;
+        if (section == "Panoramica") brandBlock.Children.Add(year);
         header.Children.Add(brandBlock);
         var actions = Row();
-        var access = Button(account == null ? "Accedi" : "Esci");
-        access.IsEnabled = !busy;
-        access.Click += async (_, _) =>
-        {
-            if (account != null) { if(!ForgetSession()) { Render(); return; } account = null; message = ""; Render(); await Login(); }
-            else await Login();
-        };
-        actions.Children.Add(access);
-        var add = Button("+ Nuovo voto");
+        var add = Button("+ Nuovo voto", primary: true);
         add.IsEnabled = Editable;
         add.Click += async (_, _) => await NewGrade();
-        actions.Children.Add(add);
+        if (section != "Impostazioni") actions.Children.Add(add);
         Grid.SetColumn(actions,1);
         header.Children.Add(actions);
         page.Children.Add(header);
-        var connection = Text(account == null ? "Modalità ospite · Registro locale" : $"{account.Email} · Registro online",14);
-        connection.Foreground = Brush(255,255,255);
-        page.Children.Add(connection);
+        var connection = Text(account == null ? "Ospite · su questo dispositivo" : "Registro online",12);
+        connection.Foreground = SecondaryInk;
+        if (section == "Panoramica") page.Children.Add(connection);
         if (section is "Panoramica" or "Materie" or "Voti")
         {
-            var periods = Row();
+            var periods = new Grid { ColumnSpacing = 3 };
             foreach (var (label,index) in new[]{"Anno","1° quadr.","2° quadr."}.Select((x,i)=>(x,i)))
             {
-                var choice = Button(label);
-                if (index == period) { choice.Background = Brush(12,36,62); choice.Foreground = Brush(255,255,255); }
+                periods.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+                var choice = Button(label, primary: index == period);
+                choice.MinHeight = 44;
+                choice.BorderThickness = new(0);
+                choice.HorizontalAlignment = HorizontalAlignment.Stretch;
                 choice.Click += (_, _) => { period = index; Render(); };
+                Grid.SetColumn(choice, index);
                 periods.Children.Add(choice);
             }
-            page.Children.Add(periods);
+            page.Children.Add(new Border
+            {
+                Background = Variant, CornerRadius = new(14), Padding = new(3), Child = periods,
+                HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 320
+            });
         }
-        if (showDemo && account == null && section != "Impostazioni")
+        if (showDemo && account == null && section == "Panoramica")
         {
-            var banner = Row();
-            banner.Children.Add(Text("Dati di esempio · Spariscono quando inserisci il primo voto.",15));
+            var banner = Column(8);
+            banner.Children.Add(Text("Dati di esempio",15));
             var start = Button("Inizia con i miei voti");
             start.Click += (_, _) => { HideDemo(); Render(); };
             banner.Children.Add(start);
@@ -204,7 +201,7 @@ internal sealed partial class RegisterWindow : Window
             case "Voti": ShowGrades(page,filtered); break;
             case "Pagella": page.Children.Add(Card(Report(book))); break;
             case "Simulatore": page.Children.Add(Card(Simulator(book))); break;
-            case "Impostazioni": page.Children.Add(Card(Preferences())); break;
+            case "Impostazioni": ShowPreferences(page); break;
         }
     }
 
@@ -217,36 +214,52 @@ internal sealed partial class RegisterWindow : Window
 
     private void Dashboard(StackPanel page, Book book)
     {
-        var cards = new Grid { ColumnSpacing = 16, RowSpacing = 16 };
-        cards.ColumnDefinitions.Add(new() { Width = new(2,GridUnitType.Star) });
-        cards.ColumnDefinitions.Add(new() { Width = new(3,GridUnitType.Star) });
-        cards.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        cards.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        var summary = Column();
-        summary.Children.Add(Text("MEDIA GENERALE",15));
+        var summary = Column(8);
+        var label = Text("MEDIA GENERALE · " + (period == 0 ? "TUTTO L’ANNO" : $"{period}° QUADR."), 12);
+        label.Foreground = Accent;
+        label.TextAlignment = TextAlignment.Center;
+        summary.Children.Add(label);
         var dial = new Canvas { Width=260, Height=130 };
         var average = Core.Average(book);
         for(int tick=0; tick<10; tick++)
         {
-            double angle=(180-20*tick)*Math.PI/180;
+            double angle=(185+17*tick)*Math.PI/180;
+            double fill=double.IsFinite(average) ? Math.Clamp(average-tick,0,1) : 0;
             var block=new Rectangle
             {
-                Width=30, Height=20, RadiusX=5, RadiusY=5,
-                Fill=tick+1<=Math.Round(average) ? Brush(54,88,110) : Brush(220,230,236),
+                Width=34, Height=20, RadiusX=5, RadiusY=5,
+                Fill=new SolidColorBrush(Mix(Variant.Color,Accent.Color,fill)),
                 RenderTransformOrigin=new(0.5,0.5),
-                RenderTransform=new RotateTransform { Angle=-angle*180/Math.PI }
+                RenderTransform=new RotateTransform { Angle=angle*180/Math.PI }
             };
-            Canvas.SetLeft(block,115+105*Math.Cos(angle));
-            Canvas.SetTop(block,109-105*Math.Sin(angle));
+            Canvas.SetLeft(block,113+103*Math.Cos(angle));
+            Canvas.SetTop(block,115+103*Math.Sin(angle));
             dial.Children.Add(block);
         }
-        summary.Children.Add(new Viewbox { Child=dial, StretchDirection=StretchDirection.DownOnly });
-        var number = Text(Average(book),58);
+        var gauge=new Grid { MaxWidth=330, Height=142, HorizontalAlignment=HorizontalAlignment.Stretch };
+        gauge.Children.Add(new Viewbox { Child=dial, Stretch=Stretch.Uniform });
+        var number = Text(Average(book),42);
         number.HorizontalAlignment = HorizontalAlignment.Center;
-        number.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        summary.Children.Add(number);
-        summary.Children.Add(Text($"{book.grades.Count} voti · {book.grades.Select(g=>g.subject).Distinct().Count()} materie",15));
-        var add = Button("+ Aggiungi voto");
+        number.VerticalAlignment = VerticalAlignment.Bottom;
+        number.FontWeight = Microsoft.UI.Text.FontWeights.Bold;
+        gauge.Children.Add(number);
+        summary.Children.Add(gauge);
+        var totals = Text($"{book.grades.Count} voti · {book.grades.Select(g=>g.subject).Distinct().Count()} materie", 14);
+        totals.TextAlignment = TextAlignment.Center;
+        summary.Children.Add(totals);
+        if (book.grades.Count > 0 && DateOnly.TryParse(book.grades.Max(g => g.date), out var lastDay))
+        {
+            string before = lastDay.AddDays(-14).ToString("yyyy-MM-dd");
+            var previous = Core.Average(book with { grades = book.grades.Where(g => string.CompareOrdinal(g.date, before) <= 0).ToList() });
+            if (double.IsFinite(previous))
+            {
+                var difference = (average - previous).ToString("+0.00;-0.00;0.00", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
+                var comparison = Text($"{difference} rispetto a due settimane fa", 14);
+                comparison.TextAlignment = TextAlignment.Center;
+                summary.Children.Add(comparison);
+            }
+        }
+        var add = Button("+ Aggiungi voto", primary: true);
         add.HorizontalAlignment = HorizontalAlignment.Stretch;
         add.IsEnabled = Editable;
         add.Click += async (_, _) => await NewGrade();
@@ -254,62 +267,33 @@ internal sealed partial class RegisterWindow : Window
         var trend = Column();
         trend.Children.Add(Text("Andamento della media",19));
         trend.Children.Add(Trend(book));
-        var recent = Grades(book.grades.OrderByDescending(g=>g.date).ThenByDescending(g=>g.ts).Take(5),"Ultimi voti inseriti");
-        foreach(var (panel,col,row) in new[]{(summary,0,0),(trend,1,0),(recent,0,1),(Subjects(book),1,1)})
+        var recent = Grades(book.grades.OrderByDescending(g => g.ts).Take(4), "Ultimi voti inseriti");
+        var cards = new[] { Card(summary), Card(trend), Card(recent), Card(Subjects(book)) };
+        var dashboard = new Grid { ColumnSpacing = 16, RowSpacing = 16 };
+        dashboard.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        var secondColumn = new ColumnDefinition { Width = new(0) };
+        dashboard.ColumnDefinitions.Add(secondColumn);
+        foreach (var card in cards)
         {
-            var card = Card(panel);
-            Grid.SetColumn(card,col);
-            Grid.SetRow(card,row);
-            cards.Children.Add(card);
+            dashboard.RowDefinitions.Add(new() { Height = GridLength.Auto });
+            dashboard.Children.Add(card);
+            Grid.SetRow(card, dashboard.Children.Count - 1);
         }
-        page.Children.Add(cards);
+        dashboard.SizeChanged += (_, args) =>
+        {
+            bool columns = layout.ActualWidth > 900 && args.NewSize.Width >= 640;
+            dashboard.ColumnDefinitions[0].Width = new(columns ? .85 : 1, GridUnitType.Star);
+            secondColumn.Width = columns ? new(1.4, GridUnitType.Star) : new(0);
+            for (int index = 0; index < cards.Length; index++)
+            {
+                Grid.SetColumn(cards[index], columns ? index % 2 : 0);
+                Grid.SetRow(cards[index], columns ? index / 2 : index);
+                Grid.SetColumnSpan(cards[index], columns ? 1 : 2);
+            }
+        };
+        page.Children.Add(dashboard);
     }
 
-    private static StackPanel Trend(Book book)
-    {
-        var canvas = new Canvas { Width = 490, Height = 206 };
-        for (int grade=2; grade<=10; grade+=2)
-        {
-            double y = 8+(10-grade)*22;
-            canvas.Children.Add(new Line { X1=28, X2=484, Y1=y, Y2=y, Stroke=Brush(193,208,217), StrokeThickness=1 });
-            var text = Text(grade.ToString(),11);
-            Canvas.SetTop(text,y-7);
-            canvas.Children.Add(text);
-        }
-        var days = book.grades.Select(g=>g.date).Distinct().Order().ToArray();
-        var line = new Polyline { Stroke=dark?Brush(165,198,217):Brush(54,88,110), StrokeThickness=3 };
-        var caption=Text("",14);
-        var plot=Column(5);
-        for (int i=0; i<days.Length; ++i)
-        {
-            var part = book with { grades = book.grades.Where(g=>string.CompareOrdinal(g.date,days[i])<=0).ToList() };
-            double x = 32+448.0*i/Math.Max(days.Length-1,1);
-            double y = 8+(10-Core.Average(part))*22;
-            line.Points.Add(new(x,y));
-            if (i==days.Length-1)
-            {
-                var dot = new Ellipse { Width=8, Height=8, Fill=Brush(54,88,110) };
-                Canvas.SetLeft(dot,x-4);
-                Canvas.SetTop(dot,y-4);
-                canvas.Children.Add(dot);
-            }
-        }
-        canvas.Children.Add(line);
-        if(days.Length == 0) { var label=Text("Nessun voto nel periodo",16); Canvas.SetLeft(label,140); Canvas.SetTop(label,85); canvas.Children.Add(label); }
-        if(days.Length>0)
-        {
-            canvas.Background=Brush(dark?(byte)24:(byte)242,dark?(byte)45:(byte)246,dark?(byte)65:(byte)248);
-            canvas.Tapped+=(_,e)=>{
-                int index=Math.Clamp((int)Math.Round((e.GetPosition(canvas).X-32)*Math.Max(days.Length-1,1)/448),0,days.Length-1);
-                string day=days[index];
-                var entries=book.grades.Where(g=>string.CompareOrdinal(g.date,day)<=0).ToList();
-                caption.Text=$"{day} · Media {Average(book with {grades=entries})}";
-            };
-        }
-        plot.Children.Add(new Viewbox { Child=canvas, Stretch=Stretch.Uniform, StretchDirection=StretchDirection.DownOnly });
-        plot.Children.Add(caption);
-        return plot;
-    }
     private ContentDialog Dialog(string title,object content)
     {
         var dialog=new ContentDialog { Title=title, Content=content, XamlRoot=layout.XamlRoot,

@@ -162,7 +162,7 @@ internal sealed partial class RegisterWindow
     }
 
     private static int textScale;
-    private static bool dark;
+    private static bool dark = true;
     private string palette="Oceano";
     private readonly record struct Appearance(bool Dark,int Text,string Palette);
     private string AppearanceFile => System.IO.Path.Combine(profile,"aspetto.json");
@@ -177,16 +177,6 @@ internal sealed partial class RegisterWindow
             palette=options.Palette;
         }
         catch { }
-    }
-    private void ApplyAppearance()
-    {
-        layout.RequestedTheme=dark?ElementTheme.Dark:ElementTheme.Light;
-        var end=palette switch {
-            "Bosco"=>Brush(86,135,119).Color, "Prugna"=>Brush(137,102,140).Color,
-            "Tramonto"=>Brush(169,102,71).Color, _=>Brush(85,124,147).Color
-        };
-        layout.Background=new Microsoft.UI.Xaml.Media.LinearGradientBrush { StartPoint=new(0,0),EndPoint=new(1,0),
-            GradientStops={new(){Color=Brush(8,32,62).Color,Offset=0},new(){Color=end,Offset=1}} };
     }
     private void AppearanceControls(StackPanel panel)
     {
