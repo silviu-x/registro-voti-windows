@@ -8,3 +8,4 @@ Desktop/tessdata/
 Desktop/google-desktop.json
 client_secret*.json
 Desktop/FirebaseConfig.Local.cs
+firebase-api-key.txt

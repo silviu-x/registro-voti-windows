@@ -24,7 +24,4 @@
     <Content Include="../assets/ocr/grade_glyphs.json" Link="grade_glyphs.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="google-desktop.json" Condition="Exists('google-desktop.json')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="FirebaseConfig.Local.cs" Condition="Exists('FirebaseConfig.Local.cs')" />
-  </ItemGroup>
 </Project>

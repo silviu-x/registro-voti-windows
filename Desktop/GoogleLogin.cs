@@ -15,6 +15,7 @@ internal sealed partial class FirebaseAccount
 
     internal static async Task<FirebaseAccount> SignInGoogle()
     {
+        _ = FirebaseConfig.ApiKey;
         var configuration=Path.Combine(AppContext.BaseDirectory,"google-desktop.json");
         if(!File.Exists(configuration))
             throw new InvalidOperationException("L’accesso Google richiede il client OAuth Desktop del progetto Firebase.");
@@ -64,10 +65,23 @@ internal sealed partial class FirebaseAccount
         }),timeout.Token);
         if(!exchange.IsSuccessStatusCode) throw new InvalidOperationException("Google non ha completato l’accesso.");
         using var google=JsonDocument.Parse(await exchange.Content.ReadAsStringAsync());
-        string access=google.RootElement.GetProperty("access_token").GetString()!;
-        string credential=await Form(new() { ["access_token"]=access,["providerId"]="google.com" });
-        using var response=await Request("signInWithIdp",new {postBody=credential,requestUri=redirect,returnSecureToken=true});
-        if(!response.IsSuccessStatusCode) throw new InvalidOperationException("Firebase non ha accettato l’accesso Google.");
+        string idToken=google.RootElement.GetProperty("id_token").GetString()!;
+        string credential=await Form(new() { ["id_token"]=idToken,["providerId"]="google.com" });
+        using var response=await Request("signInWithIdp",new {postBody=credential,requestUri="http://localhost",returnSecureToken=true});
+        if(!response.IsSuccessStatusCode)
+        {
+            using var failure=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var message=failure.RootElement.GetProperty("error").GetProperty("message").GetString();
+            var errorCode=message?.Split(':', ' ')[0];
+            const string prefix="Firebase ha rifiutato l’accesso Google";
+            throw new InvalidOperationException(errorCode switch
+            {
+                "INVALID_IDP_RESPONSE" or "INVALID_CREDENTIAL" => prefix + ". Verifica che il client OAuth Desktop sia autorizzato dal provider Google in Firebase.",
+                "OPERATION_NOT_ALLOWED" => prefix + ". Abilita il provider Google in Firebase Authentication.",
+                "API_KEY_INVALID" => prefix + ". Controlla la chiave API Firebase.",
+                _ => prefix + $" (HTTP {(int)response.StatusCode})."
+            });
+        }
         using var identity=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var result=new FirebaseAccount(identity.RootElement.GetProperty("email").GetString()!,identity.RootElement) { Google=true };
         await result.Reload();
