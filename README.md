@@ -8,7 +8,7 @@ La presa visione della privacy precede il primo accesso. Sono disponibili modali
 
 ## Accesso Google
 
-Crea nello stesso progetto un client OAuth di tipo «Applicazione desktop» e autorizzalo per il provider Google in Firebase Authentication. Salva il JSON scaricato come `Desktop/google-desktop.json` in locale e ricompila. L’app usa il browser di sistema e attende il ritorno su loopback. [OAuth desktop Google](https://developers.google.com/identity/protocols/oauth2/native-app) · [Firebase Auth REST](https://firebase.google.com/docs/reference/rest/auth)
+Crea nello stesso progetto un client OAuth di tipo «Applicazione desktop» e autorizzalo per il provider Google in Firebase Authentication. Crea il file locale FirebaseConfig.Local.cs da FirebaseConfig.cs e inserisci la chiave API del tuo progetto. Il file locale resta escluso da Git. Salva il JSON scaricato come `Desktop/google-desktop.json` in locale e ricompila. L’app usa il browser di sistema e attende il ritorno su loopback. [OAuth desktop Google](https://developers.google.com/identity/protocols/oauth2/native-app) · [Firebase Auth REST](https://firebase.google.com/docs/reference/rest/auth)
 
 ## Compilazione e collaudo
 
