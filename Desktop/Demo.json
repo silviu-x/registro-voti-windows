@@ -1,0 +1,308 @@
+{
+  "v": 1,
+  "savedAt": 0,
+  "demo": true,
+  "subjects": [
+    "Italiano",
+    "Storia",
+    "Inglese",
+    "Matematica",
+    "Informatica",
+    "Sistemi e reti",
+    "TPSIT",
+    "Telecomunicazioni",
+    "Scienze motorie"
+  ],
+  "grades": [
+    {
+      "id": "d0",
+      "subject": "Matematica",
+      "value": 6.25,
+      "label": "6+",
+      "date": "2026-09-29",
+      "type": "Scritto",
+      "note": "Disequazioni",
+      "ts": 0,
+      "demo": true
+    },
+    {
+      "id": "d1",
+      "subject": "Italiano",
+      "value": 7,
+      "label": "7",
+      "date": "2026-09-30",
+      "type": "Orale",
+      "note": "Verga",
+      "ts": 1,
+      "demo": true
+    },
+    {
+      "id": "d2",
+      "subject": "Informatica",
+      "value": 8,
+      "label": "8",
+      "date": "2026-10-02",
+      "type": "Pratico",
+      "note": "Database SQL",
+      "ts": 2,
+      "demo": true
+    },
+    {
+      "id": "d3",
+      "subject": "Inglese",
+      "value": 6.5,
+      "label": "6½",
+      "date": "2026-10-05",
+      "type": "Scritto",
+      "note": "Present perfect",
+      "ts": 3,
+      "demo": true
+    },
+    {
+      "id": "d4",
+      "subject": "Sistemi e reti",
+      "value": 7,
+      "label": "7",
+      "date": "2026-10-06",
+      "type": "Scritto",
+      "note": "Modello ISO/OSI",
+      "ts": 4,
+      "demo": true
+    },
+    {
+      "id": "d5",
+      "subject": "Storia",
+      "value": 6,
+      "label": "6",
+      "date": "2026-10-08",
+      "type": "Orale",
+      "note": "Prima guerra mondiale",
+      "ts": 5,
+      "demo": true
+    },
+    {
+      "id": "d6",
+      "subject": "TPSIT",
+      "value": 7.25,
+      "label": "7+",
+      "date": "2026-10-09",
+      "type": "Laboratorio",
+      "note": "Socket TCP",
+      "ts": 6,
+      "demo": true
+    },
+    {
+      "id": "d7",
+      "subject": "Matematica",
+      "value": 5.5,
+      "label": "5½",
+      "date": "2026-10-12",
+      "type": "Orale",
+      "note": "Funzioni",
+      "ts": 7,
+      "demo": true
+    },
+    {
+      "id": "d8",
+      "subject": "Scienze motorie",
+      "value": 8,
+      "label": "8",
+      "date": "2026-10-13",
+      "type": "Pratico",
+      "note": "",
+      "ts": 8,
+      "demo": true
+    },
+    {
+      "id": "d9",
+      "subject": "Telecomunicazioni",
+      "value": 6,
+      "label": "6",
+      "date": "2026-10-15",
+      "type": "Scritto",
+      "note": "Segnali analogici",
+      "ts": 9,
+      "demo": true
+    },
+    {
+      "id": "d10",
+      "subject": "Italiano",
+      "value": 6.5,
+      "label": "6½",
+      "date": "2026-10-16",
+      "type": "Scritto",
+      "note": "Analisi del testo",
+      "ts": 10,
+      "demo": true
+    },
+    {
+      "id": "d11",
+      "subject": "Informatica",
+      "value": 8.5,
+      "label": "8½",
+      "date": "2026-10-19",
+      "type": "Laboratorio",
+      "note": "Query con JOIN",
+      "ts": 11,
+      "demo": true
+    },
+    {
+      "id": "d12",
+      "subject": "Inglese",
+      "value": 7,
+      "label": "7",
+      "date": "2026-10-21",
+      "type": "Orale",
+      "note": "",
+      "ts": 12,
+      "demo": true
+    },
+    {
+      "id": "d13",
+      "subject": "Sistemi e reti",
+      "value": 5.75,
+      "label": "6-",
+      "date": "2026-10-22",
+      "type": "Orale",
+      "note": "Subnetting",
+      "ts": 13,
+      "demo": true
+    },
+    {
+      "id": "d14",
+      "subject": "Matematica",
+      "value": 6.5,
+      "label": "6½",
+      "date": "2026-10-26",
+      "type": "Scritto",
+      "note": "Derivate",
+      "ts": 14,
+      "demo": true
+    },
+    {
+      "id": "d15",
+      "subject": "Storia",
+      "value": 7,
+      "label": "7",
+      "date": "2026-10-27",
+      "type": "Scritto",
+      "note": "",
+      "ts": 15,
+      "demo": true
+    },
+    {
+      "id": "d16",
+      "subject": "TPSIT",
+      "value": 8,
+      "label": "8",
+      "date": "2026-10-29",
+      "type": "Pratico",
+      "note": "Client e server",
+      "ts": 16,
+      "demo": true
+    },
+    {
+      "id": "d17",
+      "subject": "Telecomunicazioni",
+      "value": 5.25,
+      "label": "5+",
+      "date": "2026-10-30",
+      "type": "Orale",
+      "note": "",
+      "ts": 17,
+      "demo": true
+    },
+    {
+      "id": "d18",
+      "subject": "Italiano",
+      "value": 6.75,
+      "label": "7-",
+      "date": "2026-11-03",
+      "type": "Orale",
+      "note": "Pirandello",
+      "ts": 18,
+      "demo": true
+    },
+    {
+      "id": "d19",
+      "subject": "Sistemi e reti",
+      "value": 7.5,
+      "label": "7½",
+      "date": "2026-11-04",
+      "type": "Laboratorio",
+      "note": "Configurazione router",
+      "ts": 19,
+      "demo": true
+    },
+    {
+      "id": "d20",
+      "subject": "Informatica",
+      "value": 9,
+      "label": "9",
+      "date": "2026-11-05",
+      "type": "Scritto",
+      "note": "Normalizzazione",
+      "ts": 20,
+      "demo": true
+    },
+    {
+      "id": "d21",
+      "subject": "Inglese",
+      "value": 7.5,
+      "label": "7½",
+      "date": "2026-11-09",
+      "type": "Scritto",
+      "note": "",
+      "ts": 21,
+      "demo": true
+    },
+    {
+      "id": "d22",
+      "subject": "Matematica",
+      "value": 7,
+      "label": "7",
+      "date": "2026-11-10",
+      "type": "Scritto",
+      "note": "Limiti",
+      "ts": 22,
+      "demo": true
+    },
+    {
+      "id": "d23",
+      "subject": "Telecomunicazioni",
+      "value": 6.5,
+      "label": "6½",
+      "date": "2026-11-11",
+      "type": "Scritto",
+      "note": "",
+      "ts": 23,
+      "demo": true
+    },
+    {
+      "id": "d24",
+      "subject": "Storia",
+      "value": 6.5,
+      "label": "6½",
+      "date": "2026-11-12",
+      "type": "Orale",
+      "note": "Primo dopoguerra",
+      "ts": 24,
+      "demo": true
+    },
+    {
+      "id": "d25",
+      "subject": "TPSIT",
+      "value": 7,
+      "label": "7",
+      "date": "2026-11-13",
+      "type": "Scritto",
+      "note": "Thread",
+      "ts": 25,
+      "demo": true
+    }
+  ],
+  "settings": {
+    "cutoff": "2027-01-31",
+    "mode": "subjects"
+  }
+}

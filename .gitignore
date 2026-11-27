@@ -1,0 +1,9 @@
+Desktop/bin/
+Desktop/obj/
+core/target/
+artifacts/
+
+Desktop/registro_core.dll
+Desktop/tessdata/
+Desktop/google-desktop.json
+client_secret*.json
