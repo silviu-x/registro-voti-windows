@@ -70,7 +70,7 @@ internal sealed partial class RegisterWindow : Window
             try
             {
                 await session.Reload();
-                if(ReferenceEquals(account,session) && !busy && openDialogs==0 &&
+                if(ReferenceEquals(account,session) && !busy && !loginOpen && openDialogs==0 &&
                    section is ("Panoramica" or "Materie" or "Voti" or "Pagella") &&
                    (previous.savedAt!=session.Book.savedAt || previous.grades.Count!=session.Book.grades.Count))
                     Render();
@@ -84,7 +84,7 @@ internal sealed partial class RegisterWindow : Window
         sync.Start();
         Closed+=(_,_)=>sync.Stop();
         LoadAppearance();
-        Render();
+        ApplyAppearance();
     }
 
     private async void StartSession(object sender,RoutedEventArgs args)
@@ -94,6 +94,7 @@ internal sealed partial class RegisterWindow : Window
         catch
         {
             message="Impossibile aprire la schermata di accesso. Usa Accedi per riprovare.";
+            loginOpen=false;
             Render();
         }
     }
@@ -267,8 +268,18 @@ internal sealed partial class RegisterWindow : Window
         var trend = Column();
         trend.Children.Add(Text("Andamento della media",19));
         trend.Children.Add(Trend(book));
-        var recent = Grades(book.grades.OrderByDescending(g => g.ts).Take(4), "Ultimi voti inseriti");
+        var recent = Column(8);
+        recent.Children.Add(Text("Ultimi voti inseriti",22));
+        var recentScroll = new ScrollViewer
+        {
+            Content = Grades(book.grades.OrderByDescending(g => g.ts)),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            MaxHeight = 180
+        };
+        recent.Children.Add(recentScroll);
         var cards = new[] { Card(summary), Card(trend), Card(recent), Card(Subjects(book)) };
+        cards[2].VerticalAlignment = VerticalAlignment.Top;
         var dashboard = new Grid { ColumnSpacing = 16, RowSpacing = 16 };
         dashboard.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         var secondColumn = new ColumnDefinition { Width = new(0) };
@@ -291,6 +302,14 @@ internal sealed partial class RegisterWindow : Window
                 Grid.SetColumnSpan(cards[index], columns ? 1 : 2);
             }
         };
+        dashboard.LayoutUpdated += (_, _) =>
+        {
+            if (!recentScroll.IsLoaded) return;
+            double top = recentScroll.TransformToVisual(page).TransformPoint(new(0, 0)).Y;
+            double available = layout.RowDefinitions[0].ActualHeight - page.Margin.Top - top - 32;
+            double height = Math.Max(180, available);
+            if (Math.Abs(height - recentScroll.MaxHeight) > 1) recentScroll.MaxHeight = height;
+        };
         page.Children.Add(dashboard);
     }
 
@@ -303,16 +322,16 @@ internal sealed partial class RegisterWindow : Window
         return dialog;
     }
 
-    private async Task Import(bool fromClipboard)
+    private async Task<bool> Import(bool fromClipboard)
     {
-        if(!Editable)return;
+        if(!Editable)return false;
         busy=true; Render();
         try
         {
             List<Draft> rows;
             using(var input=await Screenshots.OpenAsync(fromClipboard,WinRT.Interop.WindowNative.GetWindowHandle(this)))
             {
-                if(input==null)return;
+                if(input==null)return false;
                 message="Lettura dello screenshot…"; Render();
                 rows=await Screenshots.ReadAsync(input);
             }
@@ -324,7 +343,7 @@ internal sealed partial class RegisterWindow : Window
                 if(seen.Any(g=>Core.Same(g,parsed)))return false;
                 seen.Add(parsed);return true;
             }).ToList();
-            if(rows.Count==0){await Empty();return;}
+            if(rows.Count==0){await Empty();return false;}
             var panel=new StackPanel{Spacing=12};
             var read=new List<Func<Draft?>>();
             foreach(var row in rows)
@@ -360,13 +379,19 @@ internal sealed partial class RegisterWindow : Window
                 }
                 catch(Exception ex){error.Text=ex is InvalidDataException?ex.Message:"Salvataggio non riuscito.";eventArgs.Cancel=true;} finally {deferral.Complete();}
             };
-            await dialog.ShowAsync();
+            if(await dialog.ShowAsync()!=ContentDialogResult.Primary)
+            {
+                message="Importazione annullata.";
+                return false;
+            }
             if(count==0)await Empty();
-            else message=count>0?$"Voti importati: {count}.":"Importazione annullata.";
+            else message=$"Voti importati: {count}.";
+            return count>0;
         }
         catch(InvalidDataException ex){message=ex.Message;}
         catch {message="Impossibile leggere l’immagine. Prova uno screenshot PNG ritagliato o ripeti l’incolla.";}
         finally {busy=false;Render();}
+        return false;
     }
     private async Task Empty()
     {

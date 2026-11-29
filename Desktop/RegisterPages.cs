@@ -4,10 +4,10 @@ using Microsoft.UI.Xaml.Controls;
 namespace RegistroVoti;
 internal sealed partial class RegisterWindow
 {
-    private StackPanel Grades(IEnumerable<Grade> grades,string title)
+    private StackPanel Grades(IEnumerable<Grade> grades,string? title=null)
     {
         var panel=Column(8);
-        panel.Children.Add(Text(title,22));
+        if(title!=null) panel.Children.Add(Text(title,22));
         int count=0;
         foreach(var grade in grades)
         {
@@ -101,18 +101,23 @@ internal sealed partial class RegisterWindow
         return panel;
     }
 
-    private void ShowGrades(StackPanel page,Book book)
+    private StackPanel ScreenshotActions(Func<bool,Task> open)
     {
-        var panel=Column();
         var actions=Row();
         var choose=Button("Scegli screenshot");
         var paste=Button("Incolla immagine");
         choose.IsEnabled=paste.IsEnabled=Editable;
-        choose.Click+=async (_,_)=>await Import(false);
-        paste.Click+=async (_,_)=>await Import(true);
+        choose.Click+=async (_,_)=>await open(false);
+        paste.Click+=async (_,_)=>await open(true);
         actions.Children.Add(choose);
         actions.Children.Add(paste);
-        panel.Children.Add(actions);
+        return actions;
+    }
+
+    private void ShowGrades(StackPanel page,Book book)
+    {
+        var panel=Column();
+        panel.Children.Add(ScreenshotActions(Import));
         panel.Children.Add(Text("L’importazione avviene sul PC. Puoi incollare con Ctrl+V in questa schermata.",14));
         var filters=Row();
         List<string> subjects=["Tutte",..book.subjects];
@@ -235,7 +240,7 @@ internal sealed partial class RegisterWindow
         panel.Children.Add(Text(account?.Email??"Ospite · su questo dispositivo",14));
         var access=Button(account==null?"Accedi":"Esci");
         access.IsEnabled=!busy;
-        access.Click+=async (_,_)=>{
+        access.Click+=(_,_)=>{
             if(account!=null)
             {
                 if(!ForgetSession()) { Render(); return; }
@@ -243,7 +248,7 @@ internal sealed partial class RegisterWindow
                 message="";
                 Render();
             }
-            await Login();
+            Login();
         };
         panel.Children.Add(access);
         var privacy=Button("Privacy e dati");
@@ -272,117 +277,131 @@ internal sealed partial class RegisterWindow
         catch { message="Impossibile rimuovere la sessione salvata dal dispositivo."; return false; }
     }
 
-    internal async Task OpenSession()
+    private async Task OpenSession()
     {
         if(File.Exists(PrivacyFile) && File.Exists(SessionFile))
         {
             busy=true;
-            Render();
             try { account=await FirebaseAccount.Resume(SessionFile); }
             catch { message="Sessione online non disponibile. Puoi accedere di nuovo o continuare come ospite."; }
-            finally { busy=false; Render(); }
-            if(account!=null) return;
+            finally { busy=false; }
+            if(account!=null) { Render(); return; }
         }
-        await Login();
+        Login();
     }
 
-    private async Task Login()
+    private void Login()
     {
         if(loginOpen || busy) return;
         loginOpen=true;
-        try
+        resizePage=null;
+        layout.Children.Clear();
+        layout.RowDefinitions.Clear();
+        layout.ColumnDefinitions.Clear();
+
+        var page=Column(16);
+        page.MaxWidth=500;
+        page.Margin=new(24,32,24,32);
+        var title=Text("Accedi a Registro Voti",28);
+        title.FontWeight=Microsoft.UI.Text.FontWeights.Bold;
+        page.Children.Add(title);
+        var fields=Column();
+        page.Children.Add(Card(fields));
+        layout.Children.Add(new ScrollViewer { Content=page, HorizontalContentAlignment=HorizontalAlignment.Stretch });
+
+        void ShowForm()
         {
-            if(!File.Exists(PrivacyFile))
-            {
-                var notice=Dialog("Accedi · Privacy e dati",PrivacyText());
-                notice.PrimaryButtonText="Ho letto e continuo";
-                if(await notice.ShowAsync()!=ContentDialogResult.Primary) return;
-                try
+            fields.Children.Clear();
+            var email=new TextBox { Header="Email", CornerRadius=new(24), MinHeight=48,
+                InputScope=new Microsoft.UI.Xaml.Input.InputScope
                 {
-                    Directory.CreateDirectory(profile);
-                    File.WriteAllText(PrivacyFile,"1");
+                    Names={ new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) }
                 }
-                catch { }
-            }
-            var fields=Column();
-            var email=new TextBox { Header="Email", InputScope=new Microsoft.UI.Xaml.Input.InputScope
-            {
-                Names={ new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) }
-            } };
-            var password=new PasswordBox { Header="Password" };
-            email.CornerRadius=new(24);
-            password.CornerRadius=new(24);
-            email.MinHeight=password.MinHeight=48;
-            var reset=Button("Recupera password");
+            };
+            var password=new PasswordBox { Header="Password", CornerRadius=new(24), MinHeight=48 };
             var create=new CheckBox { Content="Crea un account" };
-            var feedback=Text("",15);
-            fields.Children.Add(Text("Accedi con email e password del tuo account Registro Voti.",15));
-            fields.Children.Add(email);
-            fields.Children.Add(password);
+            var access=Button("Accedi",primary:true);
+            var reset=Button("Recupera password");
             var google=Button("Continua con Google");
-            google.Background=Container;
-            google.HorizontalAlignment=HorizontalAlignment.Stretch;
             var guest=Button("Continua come ospite");
-            fields.Children.Add(google);
-            fields.Children.Add(guest);
-            fields.Children.Add(create);
-            fields.Children.Add(reset);
+            var feedback=Text(message,15);
+            foreach(var button in new[]{access,reset,google,guest})
+                button.HorizontalAlignment=HorizontalAlignment.Stretch;
+            Control[] inputs=[email,password,create,access,reset,google,guest];
+            foreach(var field in inputs)
+                fields.Children.Add(field);
             fields.Children.Add(feedback);
-            var dialog=Dialog("Accedi a Registro Voti",fields);
-            dialog.PrimaryButtonText="Accedi";
-            bool sending=false;
-            guest.Click+=(_,_)=>{if(!sending) dialog.Hide();};
-            google.Click+=async (_,_)=>{
-                if(sending) return;
-                sending=true;
-                dialog.IsPrimaryButtonEnabled=false;
-                try { account=await FirebaseAccount.SignInGoogle(); dialog.Hide(); }
+
+            async Task RunRequest(Func<Task> request)
+            {
+                foreach(var field in inputs) field.IsEnabled=false;
+                feedback.Text="";
+                try { await request(); }
                 catch(Exception ex) { feedback.Text=ErrorText(ex); }
-                finally { sending=false; dialog.IsPrimaryButtonEnabled=true; }
-            };
-            dialog.Closing+=(_,e)=>{if(sending && account==null && !dialog.IsPrimaryButtonEnabled)e.Cancel=true;};
-            reset.Click+=async (_,_)=>{
-                var address=email.Text.Trim();
-                if(sending) return;
-                if(!System.Net.Mail.MailAddress.TryCreate(address,out _)) { feedback.Text="Inserisci l’indirizzo email."; return; }
-                sending=true;
-                reset.IsEnabled=false;
-                try { await FirebaseAccount.Reset(address); feedback.Text="Se l’indirizzo è registrato, controlla la posta."; }
-                catch { feedback.Text="Recupero password non riuscito. Riprova tra poco."; }
-                finally { sending=false; reset.IsEnabled=true; }
-            };
-            dialog.PrimaryButtonClick+=async (sender,e)=>{
-                e.Cancel=true;
-                if(sending) return;
+                finally { foreach(var field in inputs) field.IsEnabled=true; }
+            }
+
+            guest.Click+=(_,_)=>FinishLogin();
+            create.Checked+=(_,_)=>access.Content="Registrati";
+            create.Unchecked+=(_,_)=>access.Content="Accedi";
+            access.Click+=async (_,_)=>{
                 var address=email.Text.Trim();
                 if(!System.Net.Mail.MailAddress.TryCreate(address,out _) || password.Password.Length==0)
                 { feedback.Text="Inserisci email e password."; return; }
-                var deferral=e.GetDeferral();
-                sending=true;
-                try
-                {
-                    feedback.Text="Accesso in corso…";
+                await RunRequest(async ()=>{
                     account=create.IsChecked==true ? await FirebaseAccount.SignUp(address,password.Password) : await FirebaseAccount.SignIn(address,password.Password);
                     password.Password="";
-                    e.Cancel=false;
-                }
-                catch(InvalidOperationException ex) { feedback.Text=ex.Message; }
-                catch { feedback.Text="Servizio non disponibile. Riprova tra poco."; }
-                finally { sending=false; deferral.Complete(); }
+                    await RememberLogin();
+                });
             };
-            await dialog.ShowAsync();
-            if(account!=null)
-            {
-                section="Panoramica"; period=0; message="";
-                if(File.Exists(PrivacyFile))
-                {
-                    try { await account.Remember(SessionFile); }
-                    catch { message="Accesso riuscito. La sessione è disponibile fino alla chiusura."; }
-                }
-                Render();
-            }
+            google.Click+=async (_,_)=>await RunRequest(async ()=>{
+                account=await FirebaseAccount.SignInGoogle();
+                await RememberLogin();
+            });
+            reset.Click+=async (_,_)=>{
+                var address=email.Text.Trim();
+                if(!System.Net.Mail.MailAddress.TryCreate(address,out _)) { feedback.Text="Inserisci l’indirizzo email."; return; }
+                await RunRequest(async ()=>{
+                    await FirebaseAccount.Reset(address);
+                    feedback.Text="Se l’indirizzo è registrato, controlla la posta.";
+                });
+            };
         }
-        finally { loginOpen=false; }
+
+        if(File.Exists(PrivacyFile)) { ShowForm(); return; }
+        fields.Children.Add(Text("Privacy e dati",22));
+        fields.Children.Add(PrivacyText());
+        var accept=Button("Ho letto e accetto",primary:true);
+        accept.Click+=(_,_)=>{
+            try
+            {
+                Directory.CreateDirectory(profile);
+                File.WriteAllText(PrivacyFile,"1");
+            }
+            catch(IOException) { }
+            catch(UnauthorizedAccessException) { }
+            ShowForm();
+        };
+        fields.Children.Add(accept);
+    }
+
+    private async Task RememberLogin()
+    {
+        message="";
+        if(File.Exists(PrivacyFile))
+        {
+            try { await account!.Remember(SessionFile); }
+            catch { message="Accesso riuscito. La sessione è disponibile fino alla chiusura."; }
+        }
+        FinishLogin();
+    }
+
+    private void FinishLogin()
+    {
+        loginOpen=false;
+        section="Panoramica";
+        period=0;
+        Render();
     }
 
     private async Task NewGrade(Grade? previous=null)
@@ -402,7 +421,16 @@ internal sealed partial class RegisterWindow
             foreach(var item in new UIElement[]{subject,grade,date,kind,note}) fields.Children.Add(item);
             if(previous==null) fields.Children.Add(repeat);
             fields.Children.Add(feedback);
-            var dialog=Dialog(previous==null?"Nuovo voto":"Modifica voto",fields);
+            var dialog=Dialog(previous==null?"Nuovo voto":"Modifica voto",new ScrollViewer { Content=fields, MaxHeight=470 });
+            bool? fromClipboard=null;
+            if(previous==null)
+            {
+                fields.Children.Insert(0,ScreenshotActions(clipboard=>{
+                    fromClipboard=clipboard;
+                    dialog.Hide();
+                    return Task.CompletedTask;
+                }));
+            }
             dialog.PrimaryButtonText="Salva";
             dialog.PrimaryButtonClick+=async (_,e)=>{
                 var parsed=Core.Parse(new(subject.Text,grade.Text,date.Text,(string)kind.SelectedItem));
@@ -427,7 +455,16 @@ internal sealed partial class RegisterWindow
                 catch(Exception ex) { feedback.Text=ErrorText(ex); e.Cancel=true; }
                 finally {deferral.Complete();}
             };
-            var saved=await dialog.ShowAsync()==ContentDialogResult.Primary;
+            bool saved;
+            while(true)
+            {
+                fromClipboard=null;
+                saved=await dialog.ShowAsync()==ContentDialogResult.Primary;
+                if(fromClipboard is not bool clipboard) break;
+                var before=message;
+                if(await Import(clipboard)) return;
+                if(message!=before) feedback.Text=message;
+            }
             again=saved && repeat.IsChecked==true;
             if(saved) Render();
         } while(again);
