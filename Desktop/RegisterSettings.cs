@@ -113,7 +113,7 @@ internal sealed partial class RegisterWindow
                 await stream.ReadExactlyAsync(bytes);
                 if(stream.ReadByte()!=-1) throw new InvalidDataException("Il file è cambiato durante la lettura.");
                 using var reader=new StreamReader(new MemoryStream(bytes));
-                var book=Register.Read(await reader.ReadToEndAsync());
+                var book=Register.ReadBackup(await reader.ReadToEndAsync());
                 if(!await Confirm("Sostituire il registro con il backup selezionato?")) return;
                 await Apply(_=>book,"Backup importato.");
                 if(account==null && message=="Backup importato.") { HideDemo(); Render(); }

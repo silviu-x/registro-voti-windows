@@ -113,6 +113,14 @@ internal sealed class Register
         Validate(book);
         return book;
     }
+    internal static Book ReadBackup(string json)
+    {
+        var book=Read(json);
+        if(book.grades.Select(g=>g.id).Distinct().Count()!=book.grades.Count)
+            throw new InvalidDataException("Il backup contiene identificativi di voto ripetuti.");
+        return book;
+    }
+
     internal static void Validate(Book book)
     {
         if(book.v!=1 || book.grades==null || book.subjects==null || book.settings==null ||
@@ -121,8 +129,7 @@ internal sealed class Register
         if(book.grades.Count>500 || book.subjects.Count>60)
             throw new InvalidDataException("Il registro supporta 500 voti e 60 materie.");
         if(book.grades.Any(g=>g==null || string.IsNullOrWhiteSpace(g.id) || string.IsNullOrWhiteSpace(g.subject) || g.value<2 || g.value>10 ||
-           !DateOnly.TryParseExact(g.date,"yyyy-MM-dd",out _)) || book.subjects.Any(string.IsNullOrWhiteSpace) ||
-           book.grades.Select(g=>g.id).Distinct().Count()!=book.grades.Count)
+           !DateOnly.TryParseExact(g.date,"yyyy-MM-dd",out _)) || book.subjects.Any(string.IsNullOrWhiteSpace))
             throw new InvalidDataException("Il registro contiene voti o materie non validi.");
     }
     internal void Save(Book next)

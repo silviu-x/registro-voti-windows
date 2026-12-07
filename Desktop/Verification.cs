@@ -30,7 +30,11 @@ internal static class Verification
             Math.Abs(Core.Average(register.Book with {settings=new("2027-01-31","all")})-25.0/3)>0.000001)
             throw new InvalidOperationException("Verifica alias materia o medie fallita.");
         var backup=System.Text.Json.JsonSerializer.Serialize(register.Book);
-        var restored=Register.Read(backup);
+        var restored=Register.ReadBackup(backup);
+        var legacy=System.Text.Json.JsonSerializer.Serialize(restored with {grades=[grade,grade]});
+        if(Register.Read(legacy).grades.Count!=2) throw new Exception("Caricamento del formato precedente fallito.");
+        try { Register.ReadBackup(legacy); throw new Exception("Backup con ID ripetuti accettato."); }
+        catch(InvalidDataException) { }
         var repeat=grade with {id="retry-id",note="nota"};
         var once=Register.SaveGrade(restored,null,repeat);
         if(!ReferenceEquals(once,Register.SaveGrade(once,null,repeat)) ||
