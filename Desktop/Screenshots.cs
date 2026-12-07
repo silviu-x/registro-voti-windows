@@ -28,7 +28,8 @@ internal static class Screenshots
     }
     internal static async Task<List<Draft>> ReadAsync(IRandomAccessStream input)
     {
-        if(input.Size>64UL*1024*1024) throw new InvalidDataException("Ritaglia l’immagine prima di importarla.");
+        if(input.Size==0) throw new InvalidDataException("L’immagine è vuota.");
+        if(input.Size>64UL*1024*1024) throw new InvalidDataException("Lo screenshot supera 64 MiB. Ritaglialo e riprova.");
         var decoder=await BitmapDecoder.CreateAsync(input);
         if((ulong)decoder.PixelWidth*decoder.PixelHeight>16000000)
             throw new InvalidDataException("Ritaglia l’immagine a meno di 16 megapixel.");

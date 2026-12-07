@@ -92,6 +92,21 @@ internal sealed class Register
         int count=grades.Count-original;
         return count==0 ? (book,0) : (book with {grades=grades,subjects=subjects,demo=false}, count);
     }
+    internal static Book SaveGrade(Book book,Grade? previous,Grade entry)
+    {
+        var names=book.subjects.ToList();
+        var canonical=names.Find(name=>Core.SameSubject(name,entry.subject));
+        if(canonical==null) names.Add(entry.subject);
+        else entry=entry with { subject=canonical };
+        var existing=book.grades.Find(grade=>grade.id==entry.id);
+        if(existing==entry) return book;
+        if(previous!=null && previous!=existing)
+            throw new InvalidOperationException("Il voto è cambiato. Riaprilo.");
+        var entries=book.grades.Where(grade=>grade.id!=entry.id && !(book.demo && grade.demo)).ToList();
+        entries.Add(entry);
+        return book with { grades=entries,subjects=names,demo=false };
+    }
+
     internal static Book Read(string json)
     {
         var book=JsonSerializer.Deserialize<Book>(json)??throw new InvalidDataException("Backup vuoto.");
@@ -106,7 +121,8 @@ internal sealed class Register
         if(book.grades.Count>500 || book.subjects.Count>60)
             throw new InvalidDataException("Il registro supporta 500 voti e 60 materie.");
         if(book.grades.Any(g=>g==null || string.IsNullOrWhiteSpace(g.id) || string.IsNullOrWhiteSpace(g.subject) || g.value<2 || g.value>10 ||
-           !DateOnly.TryParseExact(g.date,"yyyy-MM-dd",out _)) || book.subjects.Any(string.IsNullOrWhiteSpace))
+           !DateOnly.TryParseExact(g.date,"yyyy-MM-dd",out _)) || book.subjects.Any(string.IsNullOrWhiteSpace) ||
+           book.grades.Select(g=>g.id).Distinct().Count()!=book.grades.Count)
             throw new InvalidDataException("Il registro contiene voti o materie non validi.");
     }
     internal void Save(Book next)

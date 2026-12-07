@@ -31,6 +31,15 @@ internal static class Verification
             throw new InvalidOperationException("Verifica alias materia o medie fallita.");
         var backup=System.Text.Json.JsonSerializer.Serialize(register.Book);
         var restored=Register.Read(backup);
+        var repeat=grade with {id="retry-id",note="nota"};
+        var once=Register.SaveGrade(restored,null,repeat);
+        if(!ReferenceEquals(once,Register.SaveGrade(once,null,repeat)) ||
+            Register.SaveGrade(once,null,repeat with {id="separate-id"}).grades.Count!=5)
+            throw new InvalidOperationException("Verifica del salvataggio ripetuto fallita.");
+        using var tooLarge=new InMemoryRandomAccessStream();
+        tooLarge.Size=64UL*1024*1024+1;
+        try { await Screenshots.ReadAsync(tooLarge); throw new Exception("Immagine fuori limite accettata."); }
+        catch(InvalidDataException) { }
         if(System.Text.Json.JsonSerializer.Serialize(restored)!=backup)
             throw new InvalidOperationException("Il backup non conserva il registro.");
         register.Clear();

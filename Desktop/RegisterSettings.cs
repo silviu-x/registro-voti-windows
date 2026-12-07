@@ -105,13 +105,20 @@ internal sealed partial class RegisterWindow
                 WinRT.Interop.InitializeWithWindow.Initialize(picker,WinRT.Interop.WindowNative.GetWindowHandle(this));
                 var file=await picker.PickSingleFileAsync();
                 if(file==null) return;
-                if((await file.GetBasicPropertiesAsync()).Size>2_000_000)
+                using var input=await file.OpenReadAsync();
+                if(input.Size>2*1024*1024)
                     throw new InvalidDataException("Il backup supera la dimensione supportata.");
-                var book=Register.Read(await Windows.Storage.FileIO.ReadTextAsync(file));
+                using var stream=input.AsStreamForRead();
+                var bytes=new byte[(int)input.Size];
+                await stream.ReadExactlyAsync(bytes);
+                if(stream.ReadByte()!=-1) throw new InvalidDataException("Il file è cambiato durante la lettura.");
+                using var reader=new StreamReader(new MemoryStream(bytes));
+                var book=Register.Read(await reader.ReadToEndAsync());
                 if(!await Confirm("Sostituire il registro con il backup selezionato?")) return;
                 await Apply(_=>book,"Backup importato.");
                 if(account==null && message=="Backup importato.") { HideDemo(); Render(); }
             }
+            catch(InvalidDataException ex) { message=ex.Message; Render(); }
             catch { message="Impossibile importare il backup. Controlla il formato del file."; Render(); }
         };
         var clear=Button("Elimina tutti i voti");

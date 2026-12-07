@@ -9,3 +9,15 @@ Desktop/google-desktop.json
 client_secret*.json
 Desktop/FirebaseConfig.Local.cs
 firebase-api-key.txt
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.pfx
+*.p12
+*.pem
+keystore.properties
+signing.properties
+service-account*.json
+serviceAccount*.json

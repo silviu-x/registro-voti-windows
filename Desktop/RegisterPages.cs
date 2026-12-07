@@ -418,14 +418,40 @@ internal sealed partial class RegisterWindow
             var note=new TextBox { Header="Nota", Text=previous?.note??"", MaxLength=250 };
             var repeat=new CheckBox { Content="Inserisci un altro voto dopo il salvataggio", IsChecked=false };
             var feedback=Text("",15);
+            var attemptId=Guid.NewGuid().ToString();
+            var startedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            bool saving=false, discard=false;
+            (string,string,string,object?,string) Values() => (subject.Text,grade.Text,date.Text,kind.SelectedItem,note.Text);
+            var initial=Values();
+            var discardPanel=Column();
+            discardPanel.Visibility=Visibility.Collapsed;
+            discardPanel.Children.Add(Text("Scartare la bozza?",16));
+            var keep=Button("Continua a scrivere");
+            var abandon=Button("Scarta");
+            discardPanel.Children.Add(keep);
+            discardPanel.Children.Add(abandon);
             foreach(var item in new UIElement[]{subject,grade,date,kind,note}) fields.Children.Add(item);
             if(previous==null) fields.Children.Add(repeat);
             fields.Children.Add(feedback);
+            fields.Children.Add(discardPanel);
             var dialog=Dialog(previous==null?"Nuovo voto":"Modifica voto",new ScrollViewer { Content=fields, MaxHeight=470 });
             bool? fromClipboard=null;
+            keep.Click+=(_,_)=>discardPanel.Visibility=Visibility.Collapsed;
+            abandon.Click+=(_,_)=>{discard=true;dialog.Hide();};
+            dialog.Closing+=(_,e)=>{
+                if(saving) { e.Cancel=true; return; }
+                if(e.Result!=ContentDialogResult.Primary && fromClipboard==null && !discard && Values()!=initial)
+                {
+                    e.Cancel=true;
+                    discardPanel.Visibility=Visibility.Visible;
+                    keep.StartBringIntoView();
+                    keep.Focus(FocusState.Programmatic);
+                }
+            };
             if(previous==null)
             {
                 fields.Children.Insert(0,ScreenshotActions(clipboard=>{
+                    if(saving) return Task.CompletedTask;
                     fromClipboard=clipboard;
                     dialog.Hide();
                     return Task.CompletedTask;
@@ -433,27 +459,29 @@ internal sealed partial class RegisterWindow
             }
             dialog.PrimaryButtonText="Salva";
             dialog.PrimaryButtonClick+=async (_,e)=>{
+                if(saving) { e.Cancel=true; return; }
                 var parsed=Core.Parse(new(subject.Text,grade.Text,date.Text,(string)kind.SelectedItem));
                 if(parsed==null) { feedback.Text="Controlla materia, voto e data."; e.Cancel=true; return; }
                 var deferral=e.GetDeferral();
+                saving=true;
+                dialog.IsPrimaryButtonEnabled=false;
+                foreach(var field in fields.Children.OfType<Control>()) field.IsEnabled=false;
+                feedback.Text="Salvataggio in corso…";
                 try
                 {
-                    var entry=parsed with { id=previous?.id??parsed.id, ts=previous?.ts??parsed.ts, note=note.Text.Trim() };
-                    await ChangeBook(book=>{
-                        if(previous!=null && !book.grades.Contains(previous))
-                            throw new InvalidOperationException("Il voto è cambiato. Riaprilo.");
-                        var names=book.subjects.ToList();
-                        var canonical=names.Find(s=>Core.SameSubject(s,entry.subject));
-                        if(canonical==null) names.Add(entry.subject);
-                        var entries=book.grades.Where(g=>g.id!=entry.id && !(book.demo && g.demo)).ToList();
-                        entries.Add(entry with { subject=canonical??entry.subject });
-                        return book with { grades=entries,subjects=names,demo=false };
-                    });
+                    var entry=parsed with { id=previous?.id??attemptId, ts=previous?.ts??startedAt, note=note.Text.Trim() };
+                    await ChangeBook(book=>Register.SaveGrade(book,previous,entry));
                     if(account==null) HideDemo();
                     message="Voto salvato.";
                 }
                 catch(Exception ex) { feedback.Text=ErrorText(ex); e.Cancel=true; }
-                finally {deferral.Complete();}
+                finally
+                {
+                    saving=false;
+                    dialog.IsPrimaryButtonEnabled=true;
+                    foreach(var field in fields.Children.OfType<Control>()) field.IsEnabled=true;
+                    deferral.Complete();
+                }
             };
             bool saved;
             while(true)
@@ -462,7 +490,7 @@ internal sealed partial class RegisterWindow
                 saved=await dialog.ShowAsync()==ContentDialogResult.Primary;
                 if(fromClipboard is not bool clipboard) break;
                 var before=message;
-                if(await Import(clipboard)) return;
+                if(await Import(clipboard) && Values()==initial) return;
                 if(message!=before) feedback.Text=message;
             }
             again=saved && repeat.IsChecked==true;
