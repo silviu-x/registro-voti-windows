@@ -415,7 +415,8 @@ internal sealed partial class RegisterWindow
             var grade=new TextBox { Header="Voto", MaxLength=8, Text=previous?.label??"" };
             var date=new TextBox { Header="Data (AAAA-MM-GG)", Text=previous?.date??DateTime.Today.ToString("yyyy-MM-dd"), MaxLength=10 };
             var kind=new ComboBox { Header="Tipo di prova", ItemsSource=Core.Types, SelectedItem=previous?.type??"Scritto" };
-            var note=new TextBox { Header="Nota", Text=previous?.note??"", MaxLength=250 };
+            var note=new TextBox { Header="Nota", Text=previous?.note??"", MaxLength=250,
+                AcceptsReturn=true, TextWrapping=TextWrapping.Wrap, MaxHeight=110 };
             var repeat=new CheckBox { Content="Inserisci un altro voto dopo il salvataggio", IsChecked=false };
             var feedback=Text("",15);
             var attemptId=Guid.NewGuid().ToString();
@@ -430,6 +431,8 @@ internal sealed partial class RegisterWindow
             var abandon=Button("Scarta");
             discardPanel.Children.Add(keep);
             discardPanel.Children.Add(abandon);
+            foreach(var item in new Control[]{subject,grade,date,kind,note,repeat})
+                item.FontSize=14*(1+.15*textScale);
             foreach(var item in new UIElement[]{subject,grade,date,kind,note}) fields.Children.Add(item);
             if(previous==null) fields.Children.Add(repeat);
             fields.Children.Add(feedback);

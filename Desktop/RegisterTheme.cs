@@ -148,6 +148,8 @@ internal sealed partial class RegisterWindow
             string item = Sections[index];
             bool selected = item == section;
             var tab = Button(item, primary: selected);
+            tab.Resources["ButtonBackgroundPointerOver"] = selected ? Accent : Container;
+            tab.Resources["ButtonBackgroundPressed"] = selected ? Accent : Variant;
             tab.BorderThickness = new(0);
             tab.HorizontalAlignment = HorizontalAlignment.Stretch;
             tab.HorizontalContentAlignment = HorizontalAlignment.Left;
