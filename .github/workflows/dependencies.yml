@@ -1,0 +1,36 @@
+name: NuGet and Cargo advisories
+on:
+  schedule:
+    - cron: '29 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Audit direct and transitive NuGet packages
+        shell: pwsh
+        run: |
+          dotnet restore Desktop/RegistroVoti.csproj
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $report = dotnet list Desktop/RegistroVoti.csproj package --vulnerable --include-transitive --format json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $findings = ($report | ConvertFrom-Json).projects.frameworks | ForEach-Object {
+            $_.topLevelPackages
+            $_.transitivePackages
+          } | Where-Object vulnerabilities
+          if ($findings) {
+            $findings | ConvertTo-Json -Depth 8
+            exit 1
+          }
+      - name: Audit Cargo lockfile
+        if: always()
+        run: |
+          cargo install cargo-audit --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo audit --file core/Cargo.lock
